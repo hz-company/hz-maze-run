@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HZ Maze Runner Advanced</title>
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #222;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  #game {
+    position: relative;
+    width: 90vw;
+    max-width: 400px;
+    height: 90vh;
+    background: #111;
+    overflow: hidden;
+    border: 3px solid #fff;
+  }
+  .cell {
+    position: absolute;
+    background: #444;
+    transition: background 0.3s;
+  }
+  #player {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background: #f39c12;
+    z-index: 2;
+    transition: left 0.1s, top 0.1s;
+  }
+  #goal {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background: #2ecc71;
+    z-index: 2;
+  }
+  .movingObstacle {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background: #e74c3c;
+    z-index: 1;
+  }
+  #score {
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    font-size: 20px;
+    color: #fff;
+    z-index: 3;
+  }
+  #gameOver, #victory {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 24px;
+    flex-direction: column;
+    display: none;
+    z-index: 4;
+    text-align: center;
+  }
+  #gameOver { background: rgba(0,0,0,0.8); }
+  #victory { background: rgba(0,128,0,0.85); z-index:5; }
+  #gameOver button, #victory button {
+    margin-top: 20px;
+    padding: 12px 25px;
+    font-size: 18px;
+    cursor: pointer;
+    background: #f39c12;
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="score">Points: 0</div>
+  <div id="player"></div>
+  <div id="goal"></div>
+  <div id="gameOver">
+    <div>Game Over</div>
+    <button onclick="restartGame()">إعادة اللعب</button>
+  </div>
+  <div id="victory">
+    <div>🎉 لقد فزت! 🎉</div>
+    <button onclick="restartGame()">إعادة اللعب</button>
+  </div>
+</div>
+
+<script>
+const game = document.getElementById('game');
+const player = document.getElementById('player');
+const goal = document.getElementById('goal');
+const scoreDisplay = document.getElementById('score');
+const gameOverScreen = document.getElementById('gameOver');
+const victoryScreen = document.getElementById('victory');
+
+const cols = 15;
+const rows = 20;
+let cellSize;
+let maze = [];
+let playerPos = {x:0, y:0};
+let goalPos = {x:0, y:0};
+let movingObstacles = [];
+let score = 0;
+
+// توليد المتاهة
+function generateMaze(){
+  maze = [];
+  for(let y=0; y<rows; y++){
+    maze[y]=[];
+    for(let x=0; x<cols; x++){
+      maze[y][x] = Math.random()<0.2?1:0;
+    }
+  }
+  playerPos = {x:0, y:0};
+  maze[0][0]=0;
+  goalPos = {x:cols-1, y:rows-1};
+  maze[goalPos.y][goalPos.x]=0;
+  drawMaze();
+  generateMovingObstacles();
+}
+
+// رسم المتاهة
+function drawMaze(){
+  game.querySelectorAll('.cell').forEach(c=>c.remove());
+  cellSize = game.clientWidth / cols;
+  for(let y=0; y<rows; y++){
+    for(let x=0; x<cols; x++){
+      if(maze[y][x]===1){
+        const cell = document.createElement('div');
+        cell.className='cell';
+        cell.style.width=cellSize+'px';
+        cell.style.height=cellSize+'px';
+        cell.style.left = x*cellSize+'px';
+        cell.style.top = y*cellSize+'px';
+        cell.style.background = `hsl(${Math.random()*360},50%,40%)`;
+        game.appendChild(cell);
+      }
+    }
+  }
+  updatePlayer();
+  updateGoal();
+}
+
+// تحديث اللاعب
+function updatePlayer(){
+  player.style.width = cellSize+'px';
+  player.style.height = cellSize+'px';
+  player.style.left = playerPos.x*cellSize+'px';
+  player.style.top = playerPos.y*cellSize+'px';
+}
+
+// تحديث الهدف
+function updateGoal(){
+  goal.style.width = cellSize+'px';
+  goal.style.height = cellSize+'px';
+  goal.style.left = goalPos.x*cellSize+'px';
+  goal.style.top = goalPos.y*cellSize+'px';
+}
+
+// تحريك اللاعب
+function movePlayer(dx,dy){
+  const newX = playerPos.x + dx;
+  const newY = playerPos.y + dy;
+  if(newX<0||newX>=cols||newY<0||newY>=rows) return;
+  if(maze[newY][newX]===1) return;
+  playerPos={x:newX,y:newY};
+  updatePlayer();
+  checkGoal();
+  checkObstacleCollision();
+}
+
+// الوصول للهدف
+function checkGoal(){
+  if(playerPos.x===goalPos.x && playerPos.y===goalPos.y){
+    score++;
+    scoreDisplay.textContent='Points: '+score;
+    victoryScreen.style.display='flex';
+    clearInterval(gameLoop);
+  }
+}
+
+// العقبات المتحركة
+function generateMovingObstacles(){
+  movingObstacles.forEach(o=>o.remove());
+  movingObstacles=[];
+  for(let i=0;i<5;i++){
+    const obs = document.createElement('div');
+    obs.className='movingObstacle';
+    obs.style.width = cellSize+'px';
+    obs.style.height = cellSize+'px';
+    obs.style.left = Math.floor(Math.random()*cols)*cellSize+'px';
+    obs.style.top = Math.floor(Math.random()*rows)*cellSize+'px';
+    obs.dirX = Math.random()<0.5?1:-1;
+    obs.dirY = Math.random()<0.5?1:-1;
+    game.appendChild(obs);
+    movingObstacles.push(obs);
+  }
+}
+
+// تحديث العقبات المتحركة
+function updateObstacles(){
+  movingObstacles.forEach(obs=>{
+    let x = parseInt(obs.style.left);
+    let y = parseInt(obs.style.top);
+    x += obs.dirX*2;
+    y += obs.dirY*2;
+    if(x<0 || x+cellSize>game.clientWidth) obs.dirX*=-1;
+    if(y<0 || y+cellSize>game.clientHeight) obs.dirY*=-1;
+    obs.style.left=x+'px';
+    obs.style.top=y+'px';
+  });
+  checkObstacleCollision();
+}
+
+// التحقق من الاصطدام بالعقبات
+function checkObstacleCollision(){
+  const px = playerPos.x*cellSize;
+  const py = playerPos.y*cellSize;
+  for(let obs of movingObstacles){
+    const ox = parseInt(obs.style.left);
+    const oy = parseInt(obs.style.top);
+    if(px < ox+cellSize && px+cellSize > ox && py < oy+cellSize && py+cellSize > oy){
+      endGame();
+    }
+  }
+}
+
+// إنهاء اللعبة
+function endGame(){
+  clearInterval(gameLoop);
+  gameOverScreen.style.display='flex';
+}
+
+// تحكم بالأسهم
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp') movePlayer(0,-1);
+  if(e.key==='ArrowDown') movePlayer(0,1);
+  if(e.key==='ArrowLeft') movePlayer(-1,0);
+  if(e.key==='ArrowRight') movePlayer(1,0);
+});
+
+// تحكم بالجوال
+let touchStartX=0,touchStartY=0;
+game.addEventListener('touchstart',e=>{
+  const touch = e.touches[0];
+  touchStartX=touch.clientX;
+  touchStartY=touch.clientY;
+});
+game.addEventListener('touchend',e=>{
+  const touch = e.changedTouches[0];
+  const dx = touch.clientX - touchStartX;
+  const dy = touch.clientY - touchStartY;
+  if(Math.abs(dx)>Math.abs(dy)){
+    if(dx>0) movePlayer(1,0);
+    else movePlayer(-1,0);
+  } else {
+    if(dy>0) movePlayer(0,1);
+    else movePlayer(0,-1);
+  }
+});
+
+// إعادة اللعبة
+function restartGame(){
+  score=0;
+  scoreDisplay.textContent='Points: '+score;
+  victoryScreen.style.display='none';
+  gameOverScreen.style.display='none';
+  generateMaze();
+  startGameLoop();
+}
+
+// حلقة اللعبة
+let gameLoop;
+function startGameLoop(){
+  clearInterval(gameLoop);
+  gameLoop = setInterval(updateObstacles,20);
+}
+
+// بدء اللعبة
+generateMaze();
+startGameLoop();
+</script>
+</body>
+</html>
